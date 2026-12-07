@@ -1,9 +1,9 @@
 import pytest
 
-from scpistudio.core.parsing import parse_value
-from scpistudio.simulator import SIM_MODELS, create_sim
-from scpistudio.simulator.base import parse_number
-from scpistudio.simulator.scpi import compile_header
+from benchly.core.parsing import parse_value
+from benchly.simulator import SIM_MODELS, create_sim
+from benchly.simulator.base import parse_number
+from benchly.simulator.scpi import compile_header
 
 
 @pytest.mark.parametrize("spec,header,matches", [
@@ -49,7 +49,7 @@ def test_power_supply_physics():
 
 
 def test_presets_answer_on_matching_simulators():
-    from scpistudio.core.presets import PRESETS
+    from benchly.core.presets import PRESETS
 
     for kind, model in [("Power Supply", "PSU"), ("Multimeter", "DMM"), ("Signal Generator", "SIGGEN"),
                         ("Oscilloscope", "SCOPE"), ("Spectrum Analyzer", "SA")]:

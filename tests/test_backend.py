@@ -1,7 +1,7 @@
 import pytest
 
-from scpistudio.core.backend import BackendError
-from scpistudio.core.transports import TransportError
+from benchly.core.backend import BackendError
+from benchly.core.transports import TransportError
 
 from .conftest import wait_for
 

@@ -2,9 +2,9 @@ import math
 
 import pytest
 
-from scpistudio.core.parsing import parse_value
-from scpistudio.core.statistics import RunningStats, window_stats
-from scpistudio.core.units import format_eng
+from benchly.core.parsing import parse_value
+from benchly.core.statistics import RunningStats, window_stats
+from benchly.core.units import format_eng
 
 
 @pytest.mark.parametrize("response,field,expected", [

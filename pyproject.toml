@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "scpistudio"
+name = "benchly"
 version = "1.0.0"
 description = "Monitor and control SCPI lab instruments (PSU, DMM, scope, generator, spectrum analyzer) from a friendly GUI."
 readme = "README.md"
@@ -30,10 +30,10 @@ dependencies = [
 dev = ["pytest>=7", "pyinstaller>=6"]
 
 [project.scripts]
-scpistudio = "scpistudio.cli:main"
+benchly = "benchly.cli:main"
 
 # Third-party transports can be added without touching this project:
-# [project.entry-points."scpistudio.transports"]
+# [project.entry-points."benchly.transports"]
 # visa = "my_package.visa_transport:VisaTransport"
 
 [tool.setuptools.packages.find]

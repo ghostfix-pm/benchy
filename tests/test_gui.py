@@ -12,10 +12,10 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 @pytest.fixture(scope="module")
 def app():
-    QCoreApplication.setOrganizationName("SCPIStudioTests")
+    QCoreApplication.setOrganizationName("BenchlyTests")
     QCoreApplication.setApplicationName("tests")
     application = QApplication.instance() or QApplication([])
-    from scpistudio.gui import theme
+    from benchly.gui import theme
 
     theme.apply_theme(application)
     return application
@@ -29,8 +29,8 @@ def pump(app, seconds):
 
 
 def test_main_window_demo(app, backend):
-    from scpistudio.gui.main_window import MainWindow
-    from scpistudio.gui.views import VIEW_TYPES
+    from benchly.gui.main_window import MainWindow
+    from benchly.gui.views import VIEW_TYPES
 
     window = MainWindow(backend)
     window.show()
@@ -52,7 +52,7 @@ def test_main_window_demo(app, backend):
 
 
 def test_dialogs_build_configs(app, backend):
-    from scpistudio.gui.dialogs import InstrumentDialog, MonitorDialog
+    from benchly.gui.dialogs import InstrumentDialog, MonitorDialog
 
     dlg = InstrumentDialog(backend, backend.transports())
     dlg.name_edit.setText("My scope")

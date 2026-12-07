@@ -2,10 +2,10 @@ import threading
 
 import pytest
 
-from scpistudio.core.backend import LocalBackend
-from scpistudio.core.transports import TransportError
-from scpistudio.remote.client import RemoteBackend, RemoteError, SshTunnel
-from scpistudio.remote.server import BackendServer
+from benchly.core.backend import LocalBackend
+from benchly.core.transports import TransportError
+from benchly.remote.client import RemoteBackend, RemoteError, SshTunnel
+from benchly.remote.server import BackendServer
 
 from .conftest import wait_for
 
@@ -55,12 +55,12 @@ def test_token_is_required(server):
 
 
 def test_ssh_command_line():
-    tunnel = SshTunnel("me@lab", remote_port=7777, ssh_port=2222, remote_command="/opt/venv/bin/scpistudio")
+    tunnel = SshTunnel("me@lab", remote_port=7777, ssh_port=2222, remote_command="/opt/venv/bin/benchly")
     tunnel.local_port = 40000
     cmd = tunnel.command()
     assert cmd[0] == "ssh" and "-p" in cmd and "2222" in cmd
     assert "127.0.0.1:40000:127.0.0.1:7777" in cmd
     assert cmd[-2] == "me@lab"
-    assert cmd[-1].startswith("/opt/venv/bin/scpistudio server --port 7777 --exit-on-eof")
+    assert cmd[-1].startswith("/opt/venv/bin/benchly server --port 7777 --exit-on-eof")
     tunnel.start_server = False
     assert "-N" in tunnel.command()
