@@ -1,3 +1,4 @@
+import socket
 import threading
 
 import pytest
@@ -39,7 +40,7 @@ def test_remote_backend_full_flow(server):
             remote.query(inst["id"], "*IDN?")
         with pytest.raises(RemoteError):
             remote.remove_monitor("does-not-exist")
-        # calls from another thread use their own connection
+        # calls from another thread work too
         result = {}
         t = threading.Thread(target=lambda: result.setdefault("n", len(remote.instruments())))
         t.start()
@@ -47,6 +48,51 @@ def test_remote_backend_full_flow(server):
         assert result["n"] == 1
     finally:
         remote.close()
+
+
+def test_connections_are_reused_across_threads(server):
+    remote = RemoteBackend("127.0.0.1", server.port, token="s3cret")
+    try:
+        # Many short-lived threads, one after another, like an idle thread pool
+        # that retires and replaces its workers: still a single connection.
+        for _ in range(20):
+            t = threading.Thread(target=remote.instruments)
+            t.start()
+            t.join()
+        assert len(remote._conns) == 1
+
+        # Concurrent calls open extra connections, which are kept for reuse.
+        barrier = threading.Barrier(4)
+        def busy():
+            barrier.wait()
+            for _ in range(10):
+                remote.instruments()
+        threads = [threading.Thread(target=busy) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        n = len(remote._conns)
+        assert 1 <= n <= 4
+        assert len(remote._idle) == n
+        for _ in range(10):
+            remote.instruments()
+        assert len(remote._conns) == n
+
+        # A server error does not drop the connection; a broken one is replaced.
+        with pytest.raises(RemoteError):
+            remote.remove_monitor("does-not-exist")
+        assert len(remote._conns) == n
+        for sock, _ in remote._idle:
+            sock.shutdown(socket.SHUT_RDWR)
+        with pytest.raises(RemoteError):
+            remote.instruments()
+        assert remote.instruments() == []
+    finally:
+        remote.close()
+    assert not remote._conns
+    with pytest.raises(RemoteError):
+        remote.instruments()
 
 
 def test_token_is_required(server):
