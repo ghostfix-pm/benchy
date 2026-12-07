@@ -1,0 +1,117 @@
+# SCPI Studio
+
+Monitor and control lab instruments (power supplies, multimeters, signal generators, oscilloscopes, spectrum analyzers...) with SCPI commands, from a single desktop app.
+
+- **Any SCPI instrument.** Add it, give it a name, and choose how it connects: serial port, Telnet, TCP socket (LAN) or simulated.
+- **Monitors.** Pick any SCPI query (common ones are offered as presets), a sample rate and a display: digital meter, analog gauge, trend chart, digital + trend, or histogram.
+- **Sample rate limited by the link.** The rate is estimated from the connection settings, or measured with *Measure link*.
+- **Live statistics.** Mean, min, max, peak-to-peak, standard deviation, RMS, median, drift per minute, achieved rate and errors.
+- **Alarms** turn the reading red. **CSV export** for every monitor.
+- **SCPI console** to send any command by hand.
+- **Server/client mode.** Run the app on the lab PC and use it from your laptop over SSH.
+- **Demo mode** with simulated instruments, so you can try everything without hardware.
+- Runs on Linux, Windows and macOS (Python 3.10+).
+
+## Install
+
+```bash
+git clone <this repo> scpistudio && cd scpistudio
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -e .
+```
+
+On Linux, add yourself to the serial port group once (`sudo usermod -aG dialout $USER`), then log out and back in.
+
+## Run
+
+```bash
+scpistudio            # start the app
+scpistudio --demo     # start with simulated instruments
+```
+
+1. **Add an instrument** (`Ctrl+I`). Enter a name and type, then choose a connection method and fill in its settings. Press **Test connection** to see the instrument's `*IDN?` answer.
+2. **Add a monitor** (`Ctrl+M`). Choose the instrument, pick a **Preset** or type a SCPI query, and press **Test** to check the answer. Then set the sample rate (capped at what the link can do) and the display type.
+3. The monitor starts right away. Use ▶ / ■ on each monitor, or **F5** / **F6** to start or stop all of them.
+
+Other handy shortcuts:
+- Change the display type from a monitor's header at any time.
+- **Σ** shows or hides the statistics, **↺** resets them, **⇩** exports CSV.
+- `Ctrl+K` opens the SCPI console, `Ctrl+T` tiles the windows.
+- *File → Save/Open workspace* saves your setup. The last setup is restored automatically at startup.
+
+## Remote use (server / client)
+
+The instruments are connected to a lab PC, and you want to use the app from your own machine.
+
+On **both** computers, install SCPI Studio as shown above. Then, on your machine:
+
+```bash
+scpistudio client user@lab-pc
+```
+
+This opens an SSH tunnel, starts `scpistudio server` on the lab PC, and opens the normal GUI. Everything you do runs on the lab PC. Closing the GUI stops that server. You can also connect from the GUI with **Remote → Connect to server…**.
+
+- Use SSH keys (`ssh-copy-id user@lab-pc`) so you are not asked for a password.
+- If `scpistudio` is not on the remote PATH (for example, it is installed in a venv), pass `--remote-command ~/scpistudio/.venv/bin/scpistudio`.
+- To **keep measuring while you are disconnected**, start the server yourself on the lab PC (for example in `tmux`): `scpistudio server`. Then connect with `scpistudio client user@lab-pc --no-start-server`.
+- The server only listens on `127.0.0.1`, so it can only be reached through SSH. Add `--token SECRET` for extra protection.
+
+## Testing without hardware
+
+- `scpistudio --demo`, or **File → Load demo**: five simulated instruments with live monitors.
+- Add an instrument with connection method **Simulated**, and choose the model: `PSU`, `DMM`, `SIGGEN`, `SCOPE` or `SA`.
+- Test the real LAN/Telnet code with a simulated instrument on a TCP port:
+  ```bash
+  scpistudio simserver --model DMM --port 5025                    # use "TCP/IP socket", 127.0.0.1:5025
+  scpistudio simserver --model PSU --port 5024 --prompt "SCPI> "  # use "Telnet" with prompt "SCPI> "
+  ```
+- `scpistudio ports` lists the serial ports.
+
+## Build a standalone app
+
+```bash
+pip install -e ".[dev]"
+pyinstaller --name scpistudio --windowed --collect-submodules scpistudio src/scpistudio/__main__.py
+```
+
+The result is in `dist/scpistudio/`. Build on each OS you want to ship to.
+
+## Run the tests
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+## Architecture
+
+The code is layered. Each layer only uses the one below it, and the GUI only talks to a `Backend`:
+
+```
+ gui/  (PySide6)        Main window, dialogs, monitor windows, views
+        │  Backend API (plain JSON data)
+        ├── LocalBackend ──────────────── same process
+        └── RemoteBackend ── SSH ──► remote/server.py ──► LocalBackend on the lab PC
+ core/backend.py        Facade: instruments, monitors, poll(), workspaces
+ core/acquisition.py    One sampling thread per instrument, ring buffers, statistics
+ core/instrument.py     Thread-safe connection to one instrument
+ core/transports/       serial · telnet · tcp · sim   (plugin registry)
+ simulator/             SCPI parser + simulated instruments
+```
+
+| Folder | Contents |
+|---|---|
+| `src/scpistudio/core/` | Logic, without Qt (can run headless) |
+| `src/scpistudio/core/transports/` | Connection methods |
+| `src/scpistudio/gui/views/` | Display types |
+| `src/scpistudio/remote/` | Server and client mode |
+| `src/scpistudio/simulator/` | Demo instruments |
+| `tests/` | pytest suite (GUI tests run headless) |
+
+### Extending
+
+- **New connection method** (VISA, USB-TMC, GPIB...): subclass `Transport` in `core/transports/`. Implement `_open_impl`, `_close_impl`, `_send` and `_recv`, declare the settings in `specific_parameters()`, and add `@register_transport`. The GUI form is generated automatically. External packages can also register through the `scpistudio.transports` entry point.
+- **New display**: subclass `MonitorView` in `gui/views/`, implement `set_data()`, and add it to `VIEW_TYPES`.
+- **New presets**: edit `core/presets.py`.
+- **New simulated instrument**: subclass `SimInstrument` in `simulator/models.py`.

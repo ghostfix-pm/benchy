@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scpistudio"
+version = "1.0.0"
+description = "Monitor and control SCPI lab instruments (PSU, DMM, scope, generator, spectrum analyzer) from a friendly GUI."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering",
+    "Intended Audience :: Science/Research",
+]
+dependencies = [
+    "PySide6>=6.5",
+    "pyqtgraph>=0.13",
+    "pyserial>=3.5",
+    "numpy>=1.23",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pyinstaller>=6"]
+
+[project.scripts]
+scpistudio = "scpistudio.cli:main"
+
+# Third-party transports can be added without touching this project:
+# [project.entry-points."scpistudio.transports"]
+# visa = "my_package.visa_transport:VisaTransport"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
