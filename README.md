@@ -57,6 +57,7 @@ benchy --demo     # start with simulated instruments
 Other handy shortcuts:
 - Change the display type from a monitor's header at any time.
 - **Σ** shows or hides the statistics, **↺** resets them, **⇩** exports CSV.
+- In the trend chart, uncheck **Auto** to set the vertical scale like on an oscilloscope: units per division (the arrows step 1-2-5, or type e.g. `20m`) and the **Offset**, the value at the centre of the screen. **Autoset** fits the visible data. The scale is saved with the monitor.
 - `Ctrl+K` opens the SCPI console, `Ctrl+T` tiles the windows.
 - *File → Save/Open workspace* saves your setup. The last setup is restored automatically at startup.
 

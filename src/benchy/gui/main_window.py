@@ -417,7 +417,7 @@ class MainWindow(QMainWindow):
             window.stop_requested.connect(lambda m: self._monitor_cmd("stop", m))
             window.reset_requested.connect(lambda m: self._monitor_cmd("reset", m))
             window.edit_requested.connect(lambda m: self.edit_monitor(m))
-            window.display_changed.connect(self._display_changed)
+            window.settings_changed.connect(self._monitor_settings_changed)
             sub = self.mdi.addSubWindow(window)
             sub.setWindowIcon(theme.shape_icon("gauge", theme.ACCENT))
             sub.setAttribute(Qt.WA_DeleteOnClose, False)
@@ -468,11 +468,12 @@ class MainWindow(QMainWindow):
             self.explorer.blockSignals(False)
         self._update_action_states()
 
-    def _display_changed(self, monitor_id: str, display: str) -> None:
+    def _monitor_settings_changed(self, monitor_id: str, changes: dict) -> None:
+        """Save display settings changed in a monitor window (display type, scale…)."""
         cfg = self._monitors.get(monitor_id)
         if cfg:
+            cfg.update(changes)
             cfg = {k: v for k, v in cfg.items() if k not in ("running", "errors", "last_error", "rate")}
-            cfg["display"] = display
             backend = self.backend
             run_async(lambda: backend.update_monitor(cfg))
 

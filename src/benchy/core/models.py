@@ -71,6 +71,10 @@ class MonitorConfig(_Serializable):
     alarm_low: float | None = None
     alarm_high: float | None = None
     history: int = 10000
+    # Trend chart vertical scale, like an oscilloscope: units per division
+    # (None = automatic) and the value at the centre of the screen.
+    y_per_div: float | None = None
+    y_center: float = 0.0
     id: str = field(default_factory=new_id)
 
     @property

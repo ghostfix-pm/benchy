@@ -9,10 +9,15 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
 
 class MonitorView(QWidget):
+    # Display settings the user changed in the view, as monitor config keys
+    # (e.g. {"y_per_div": 0.5}); they are saved with the monitor.
+    settings_changed = Signal(dict)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.cfg: dict = {}

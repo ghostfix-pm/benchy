@@ -108,3 +108,83 @@ def test_share_this_computer(app, backend, monkeypatch):
         assert window._share_server is None and not window.actions_["share"].isChecked()
     finally:
         window.close()
+
+
+def test_trend_scale_helpers():
+    from benchy.gui.views.trend import format_quantity, parse_quantity, step_125
+
+    assert step_125(1.0, 1) == 2.0
+    assert step_125(2.0, 1) == 5.0
+    assert step_125(5.0, 1) == 10.0
+    assert step_125(1.0, -1) == 0.5
+    assert step_125(0.5, -2) == 0.1
+    assert step_125(0.3, 0) == 0.5  # snaps onto the sequence
+    assert format_quantity(0.5, "V", "/div") == "500 mV/div"
+    assert format_quantity(2.0, "V", "/div") == "2 V/div"
+    assert format_quantity(1.25, "A") == "1.25 A"
+    assert parse_quantity("500 mV/div") == 0.5
+    assert parse_quantity("20m") == 0.02
+    assert parse_quantity("-1.5e-3") == -1.5e-3
+    assert parse_quantity("2 kOhm") == 2000.0
+    assert parse_quantity("abc") is None
+
+
+def test_trend_vertical_controls(app):
+    import numpy as np
+
+    from benchy.gui.views.trend import DIVISIONS, TrendView
+
+    view = TrendView()
+    view.resize(500, 300)
+    view.show()
+    saved = []
+    view.settings_changed.connect(saved.append)
+    view.set_config({"unit": "V"})
+    t = np.arange(100.0) + 1e9
+    v = 3.0 + 0.4 * np.sin(t / 5)
+    view.set_data(t, v, {"mean": 3.0})
+    assert view.per_div is None and view.auto_check.isChecked()
+
+    view.set_vertical(0.5, 1.0)
+    lo, hi = view.plot.getViewBox().viewRange()[1]
+    assert (lo, hi) == pytest.approx((1.0 - 0.5 * DIVISIONS / 2, 1.0 + 0.5 * DIVISIONS / 2))
+    assert saved[-1] == {"y_per_div": 0.5, "y_center": 1.0}
+    assert "500 mV/div" in view.div_spin.text()
+
+    view.div_spin.stepBy(1)  # one click on the knob: 0.5 -> 1 V/div
+    assert view.per_div == 1.0 and saved[-1]["y_per_div"] == 1.0
+
+    view.autoset()  # data spans 2.6..3.4 V
+    per_div, center = saved[-1]["y_per_div"], saved[-1]["y_center"]
+    assert per_div == pytest.approx(0.2) and center == pytest.approx(3.0, abs=0.02)
+
+    # An older config arriving before the change is saved doesn't undo it...
+    view.set_config({"unit": "V", "y_per_div": 1.0, "y_center": 1.0})
+    assert view.per_div == pytest.approx(0.2)
+    # ...the saved one is accepted, and later changes from elsewhere are applied.
+    view.set_config({"unit": "V", "y_per_div": per_div, "y_center": center})
+    view.set_config({"unit": "V", "y_per_div": None, "y_center": 0.0})
+    assert view.per_div is None and view.auto_check.isChecked()
+    view.close()
+
+
+def test_trend_scale_is_saved_with_the_monitor(app, backend):
+    from benchy.gui.main_window import MainWindow
+
+    window = MainWindow(backend)
+    window.show()
+    try:
+        inst = backend.add_instrument({"name": "DMM", "transport": "sim", "params": {"model": "DMM"}})
+        mon = backend.add_monitor({"instrument_id": inst["id"], "query": "MEAS:VOLT:DC?",
+                                   "unit": "V", "display": "trend"})
+        pump(app, 1.0)
+        _, monitor_window = window._windows[mon["id"]]
+        monitor_window.view.set_vertical(0.2, 5.0)
+        pump(app, 1.5)  # debounce, then saved through the backend
+        saved = next(m for m in backend.monitors() if m["id"] == mon["id"])
+        assert (saved["y_per_div"], saved["y_center"]) == (0.2, 5.0)
+        # and it survives a workspace round trip
+        data = backend.export_workspace()
+        assert data["monitors"][0]["y_per_div"] == 0.2
+    finally:
+        window.close()

@@ -18,6 +18,7 @@ class ComboView(MonitorView):
         layout.setSpacing(4)
         self.digital = DigitalView(compact=True)
         self.trend = TrendView()
+        self.trend.settings_changed.connect(self.settings_changed)
         layout.addWidget(self.digital, 2)
         layout.addWidget(self.trend, 3)
 

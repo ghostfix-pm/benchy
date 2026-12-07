@@ -8,6 +8,7 @@ over the network in server mode (see ``benchy.remote``).
 from __future__ import annotations
 
 import logging
+import math
 import platform
 import threading
 import time
@@ -160,6 +161,9 @@ class LocalBackend(Backend):
             raise BackendError("The SCPI query is empty")
         cfg.rate_hz = min(max(float(cfg.rate_hz), 1e-4), MAX_RATE_HZ)
         cfg.history = int(min(max(cfg.history, 10), 1_000_000))
+        if cfg.y_per_div is not None and not (math.isfinite(cfg.y_per_div) and cfg.y_per_div > 0):
+            cfg.y_per_div = None
+        cfg.y_center = float(cfg.y_center) if math.isfinite(cfg.y_center) else 0.0
         return cfg
 
     # ---- general ---------------------------------------------------------------

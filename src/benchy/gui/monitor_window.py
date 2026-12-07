@@ -8,7 +8,7 @@ from collections import deque
 from datetime import datetime
 
 import numpy as np
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -43,7 +43,9 @@ class MonitorWindow(QWidget):
     stop_requested = Signal(str)
     reset_requested = Signal(str)
     edit_requested = Signal(str)
-    display_changed = Signal(str, str)
+    settings_changed = Signal(str, dict)  # monitor id, changed config keys
+
+    SAVE_DELAY_MS = 400  # wait for the knobs to settle before saving view settings
 
     STATS_INTERVAL = 0.25  # s
 
@@ -59,6 +61,11 @@ class MonitorWindow(QWidget):
         self._v: deque[float] = deque(maxlen=cfg.get("history", 10000))
         self._dirty = False
         self._last_stats_update = 0.0
+        self._unsaved: dict = {}
+        self._save_timer = QTimer(self)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(self.SAVE_DELAY_MS)
+        self._save_timer.timeout.connect(self._save_view_settings)
 
         # header
         self.title = QLabel()
@@ -90,6 +97,7 @@ class MonitorWindow(QWidget):
             header.addWidget(b)
 
         self.view = create_view(cfg.get("display", "digital"))
+        self.view.settings_changed.connect(self._view_settings_changed)
         self.stats_panel = StatsPanel()
         self.stats_scroll = QScrollArea()
         self.stats_scroll.setWidget(self.stats_panel)
@@ -141,6 +149,7 @@ class MonitorWindow(QWidget):
 
     def _swap_view(self, display: str) -> None:
         new_view = create_view(display)
+        new_view.settings_changed.connect(self._view_settings_changed)
         new_view.set_config(self.cfg)
         old = self.splitter.replaceWidget(0, new_view)
         if old is not None:
@@ -152,7 +161,17 @@ class MonitorWindow(QWidget):
         key = self.display_combo.currentData()
         self.cfg = {**self.cfg, "display": key}
         self._swap_view(key)
-        self.display_changed.emit(self.monitor_id, key)
+        self.settings_changed.emit(self.monitor_id, {"display": key})
+
+    def _view_settings_changed(self, changes: dict) -> None:
+        self.cfg = {**self.cfg, **changes}
+        self._unsaved.update(changes)
+        self._save_timer.start()
+
+    def _save_view_settings(self) -> None:
+        changes, self._unsaved = self._unsaved, {}
+        if changes:
+            self.settings_changed.emit(self.monitor_id, changes)
 
     # ---- data --------------------------------------------------------------
     def ingest(self, entry: dict) -> None:
