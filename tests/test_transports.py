@@ -126,3 +126,51 @@ def test_visa_listing_puts_usb_first(monkeypatch):
     assert vt.list_resources("@py")[0].startswith("USB")
     assert vt.list_resources("@py")[-1].startswith("ASRL")
     vt._listing_cache.clear()
+
+
+def test_visa_typed_usb_address_matches_detected_one():
+    from benchy.core.transports.visa_transport import find_listed_resource
+
+    listed = ["USB0::6833::1416::DS1ED104202660\x00::0::INSTR", "TCPIP0::10.0.0.5::INSTR"]
+    detected = listed[0]
+    # typed without the hidden NUL, with hex ids, lower case, or without the interface number
+    for typed in ("USB0::6833::1416::DS1ED104202660::0::INSTR",
+                  "USB0::0x1AB1::0x0588::DS1ED104202660::INSTR",
+                  "usb0::0x1ab1::0x0588::ds1ed104202660::0::INSTR"):
+        assert find_listed_resource(typed, listed) == detected
+    assert find_listed_resource("USB0::0x1AB1::0x0588::OTHER::INSTR", listed) is None
+    assert find_listed_resource("USB0::0x1AB1::0x0588::DS1ED104202660::1::INSTR", listed) is None
+    assert find_listed_resource("TCPIP0::10.0.0.5::INSTR", listed) is None
+
+
+def test_visa_open_falls_back_to_detected_usb_address(monkeypatch):
+    pytest.importorskip("pyvisa")
+    from benchy.core.transports import visa_transport
+
+    detected = "USB0::6833::1416::DS1ED104202660\x00::0::INSTR"
+    opened = []
+
+    class FakeResource:
+        timeout = write_termination = read_termination = None
+
+        def close(self):
+            pass
+
+    class FakeManager:
+        def open_resource(self, resource):
+            if resource != detected:
+                raise ValueError("No device found.")  # what pyvisa-py raises
+            opened.append(resource)
+            return FakeResource()
+
+        def list_resources(self, query="?*::INSTR"):
+            return [detected]
+
+    monkeypatch.setattr(visa_transport, "resource_manager", lambda library: FakeManager())
+    monkeypatch.setattr(visa_transport, "_listing_cache", {})
+    t = create_transport("visa", {"resource": "USB0::0x1AB1::0x0588::DS1ED104202660::INSTR", "library": "@py"})
+    t.open()
+    assert opened == [detected]
+    t.close()
+    with pytest.raises(TransportError, match="No device found"):
+        create_transport("visa", {"resource": "USB0::0x1AB1::0x0588::OTHER::INSTR", "library": "@py"}).open()

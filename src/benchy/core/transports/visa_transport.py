@@ -27,6 +27,10 @@ _managers_lock = threading.Lock()
 _listing_cache: dict[str, tuple[float, list[str]]] = {}
 _CACHE_SECONDS = 3.0
 
+# pyvisa-py warns on every reply from instruments that end messages with the
+# USB-TMC end flag instead of a newline (e.g. Rigol DS1000E). The reply is fine.
+warnings.filterwarnings("ignore", message="read string doesn't end with termination characters")
+
 
 def _pyvisa():
     try:
@@ -75,6 +79,37 @@ def list_resources(library: str = "@py") -> list[str]:
     return found
 
 
+def _usb_key(resource: str) -> tuple | None:
+    """Comparable form of a USB resource: board, vendor, product, serial.
+
+    ``USB0::0x1AB1::0x0588::DS1ED1...::INSTR`` and ``USB::6833::1416::DS1ED1...\\x00::0::INSTR``
+    give the same key: ids may be hex or decimal, and some instruments put a
+    NUL at the end of their serial number, which nobody can type.
+    """
+    parts = resource.strip().split("::")
+    if len(parts) < 4 or not parts[0].upper().startswith("USB"):
+        return None
+    board = parts[0][3:] or "0"
+    try:
+        vendor, product = int(parts[1], 0), int(parts[2], 0)
+    except ValueError:
+        return None
+    serial = parts[3].replace("\x00", "").strip().upper()
+    interface = parts[4] if len(parts) > 5 and parts[4].isdigit() else "0"
+    return board, vendor, product, serial, interface
+
+
+def find_listed_resource(resource: str, listed: list[str]) -> str | None:
+    """The detected resource that means the same USB instrument as ``resource``."""
+    key = _usb_key(resource)
+    if key is None:
+        return None
+    for candidate in listed:
+        if candidate != resource and _usb_key(candidate) == key:
+            return candidate
+    return None
+
+
 @register_transport
 class VisaTransport(Transport):
     name = "visa"
@@ -101,10 +136,20 @@ class VisaTransport(Transport):
         resource = self.params["resource"].strip()
         if not resource:
             raise TransportError("No VISA resource selected")
-        rm = resource_manager(self.params["library"])
+        library = self.params["library"]
+        rm = resource_manager(library)
         pyvisa = _pyvisa()
         try:
-            self._res = rm.open_resource(resource)
+            try:
+                self._res = rm.open_resource(resource)
+            except (pyvisa.errors.VisaIOError, ValueError):  # pyvisa-py: ValueError("No device found.")
+                # A typed USB address may differ from the detected one only in
+                # spelling (hex ids, hidden NUL in the serial): use the detected one.
+                _listing_cache.pop(library, None)
+                listed = find_listed_resource(resource, list_resources(library))
+                if listed is None:
+                    raise
+                self._res = rm.open_resource(listed)
         except pyvisa.errors.VisaIOError as exc:
             raise TransportError(f"Cannot open {resource}: {exc.description}") from exc
         except (OSError, ValueError) as exc:  # e.g. USB permission denied
