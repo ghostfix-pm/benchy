@@ -2,9 +2,9 @@ import math
 
 import pytest
 
-from benchly.core.parsing import parse_value
-from benchly.core.statistics import RunningStats, window_stats
-from benchly.core.units import format_eng
+from benchy.core.parsing import parse_value
+from benchy.core.statistics import RunningStats, window_stats
+from benchy.core.units import format_eng
 
 
 @pytest.mark.parametrize("response,field,expected", [

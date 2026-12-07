@@ -17,7 +17,7 @@ def wait_for(predicate, timeout=5.0, interval=0.02):
 
 @pytest.fixture
 def backend():
-    from benchly.core.backend import LocalBackend
+    from benchy.core.backend import LocalBackend
 
     b = LocalBackend()
     yield b

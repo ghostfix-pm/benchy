@@ -2,14 +2,14 @@ import threading
 
 import pytest
 
-from benchly.core.transports import (
+from benchy.core.transports import (
     TransportError,
     TransportTimeout,
     create_transport,
     get_transport_class,
     transport_classes,
 )
-from benchly.simulator.server import make_server
+from benchy.simulator.server import make_server
 
 
 def test_registry_lists_builtin_transports():
@@ -66,7 +66,7 @@ def test_telnet_with_prompt_and_echo(sim_server):
 
 
 def test_telnet_negotiation_is_filtered():
-    from benchly.core.transports.tcp_transport import DO, IAC, WILL, TelnetTransport
+    from benchy.core.transports.tcp_transport import DO, IAC, WILL, TelnetTransport
 
     class Fake(TelnetTransport):
         def __init__(self):
@@ -115,7 +115,7 @@ def test_visa_errors_are_friendly():
 
 
 def test_visa_listing_puts_usb_first(monkeypatch):
-    from benchly.core.transports import visa_transport as vt
+    from benchy.core.transports import visa_transport as vt
 
     class FakeRM:
         def list_resources(self, query):

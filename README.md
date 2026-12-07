@@ -1,4 +1,4 @@
-# Benchly
+# Benchy
 
 Monitor and control lab instruments (power supplies, multimeters, signal generators, oscilloscopes, spectrum analyzers...) with SCPI commands, from a single desktop app.
 
@@ -15,7 +15,7 @@ Monitor and control lab instruments (power supplies, multimeters, signal generat
 ## Install
 
 ```bash
-git clone https://github.com/ipfarher/benchy.git benchly && cd benchly
+git clone https://github.com/ipfarher/benchy.git benchy && cd benchy
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e .
@@ -41,8 +41,8 @@ USB-TMC with `@py` needs access to the USB device:
 ## Run
 
 ```bash
-benchly            # start the app
-benchly --demo     # start with simulated instruments
+benchy            # start the app
+benchy --demo     # start with simulated instruments
 ```
 
 1. **Add an instrument** (`Ctrl+I`). Enter a name and type, then choose a connection method and fill in its settings. Press **Test connection** to see the instrument's `*IDN?` answer.
@@ -59,38 +59,38 @@ Other handy shortcuts:
 
 The instruments are connected to a lab PC, and you want to use the app from your own machine.
 
-On **both** computers, install Benchly as shown above. Then, on your machine:
+On **both** computers, install Benchy as shown above. Then, on your machine:
 
 ```bash
-benchly client user@lab-pc
+benchy client user@lab-pc
 ```
 
-This opens an SSH tunnel, starts `benchly server` on the lab PC, and opens the normal GUI. Everything you do runs on the lab PC. Closing the GUI stops that server. You can also connect from the GUI with **Remote → Connect to server…**.
+This opens an SSH tunnel, starts `benchy server` on the lab PC, and opens the normal GUI. Everything you do runs on the lab PC. Closing the GUI stops that server. You can also connect from the GUI with **Remote → Connect to server…**.
 
 - Use SSH keys (`ssh-copy-id user@lab-pc`) so you are not asked for a password.
-- If `benchly` is not on the remote PATH (for example, it is installed in a venv), pass `--remote-command ~/benchly/.venv/bin/benchly`.
-- To **keep measuring while you are disconnected**, start the server yourself on the lab PC (for example in `tmux`): `benchly server`. Then connect with `benchly client user@lab-pc --no-start-server`.
+- If `benchy` is not on the remote PATH (for example, it is installed in a venv), pass `--remote-command ~/benchy/.venv/bin/benchy`.
+- To **keep measuring while you are disconnected**, start the server yourself on the lab PC (for example in `tmux`): `benchy server`. Then connect with `benchy client user@lab-pc --no-start-server`.
 - The server only listens on `127.0.0.1`, so it can only be reached through SSH. Add `--token SECRET` for extra protection.
 
 ## Testing without hardware
 
-- `benchly --demo`, or **File → Load demo**: five simulated instruments with live monitors.
+- `benchy --demo`, or **File → Load demo**: five simulated instruments with live monitors.
 - Add an instrument with connection method **Simulated**, and choose the model: `PSU`, `DMM`, `SIGGEN`, `SCOPE` or `SA`.
 - Test the real LAN/Telnet code with a simulated instrument on a TCP port:
   ```bash
-  benchly simserver --model DMM --port 5025                    # use "TCP/IP socket", 127.0.0.1:5025
-  benchly simserver --model PSU --port 5024 --prompt "SCPI> "  # use "Telnet" with prompt "SCPI> "
+  benchy simserver --model DMM --port 5025                    # use "TCP/IP socket", 127.0.0.1:5025
+  benchy simserver --model PSU --port 5024 --prompt "SCPI> "  # use "Telnet" with prompt "SCPI> "
   ```
-- `benchly ports` lists the serial ports.
+- `benchy ports` lists the serial ports.
 
 ## Build a standalone app
 
 ```bash
 pip install -e ".[dev]"
-pyinstaller --name benchly --windowed --collect-submodules benchly src/benchly/__main__.py
+pyinstaller --name benchy --windowed --collect-submodules benchy src/benchy/__main__.py
 ```
 
-The result is in `dist/benchly/`. Build on each OS you want to ship to.
+The result is in `dist/benchy/`. Build on each OS you want to ship to.
 
 ## Run the tests
 
@@ -117,16 +117,16 @@ The code is layered. Each layer only uses the one below it, and the GUI only tal
 
 | Folder | Contents |
 |---|---|
-| `src/benchly/core/` | Logic, without Qt (can run headless) |
-| `src/benchly/core/transports/` | Connection methods |
-| `src/benchly/gui/views/` | Display types |
-| `src/benchly/remote/` | Server and client mode |
-| `src/benchly/simulator/` | Demo instruments |
+| `src/benchy/core/` | Logic, without Qt (can run headless) |
+| `src/benchy/core/transports/` | Connection methods |
+| `src/benchy/gui/views/` | Display types |
+| `src/benchy/remote/` | Server and client mode |
+| `src/benchy/simulator/` | Demo instruments |
 | `tests/` | pytest suite (GUI tests run headless) |
 
 ### Extending
 
-- **New connection method** (e.g. a vendor-specific API): subclass `Transport` in `core/transports/`. Implement `_open_impl`, `_close_impl`, `_send` and `_recv`, declare the settings in `specific_parameters()`, and add `@register_transport`. The GUI form is generated automatically. External packages can also register through the `benchly.transports` entry point.
+- **New connection method** (e.g. a vendor-specific API): subclass `Transport` in `core/transports/`. Implement `_open_impl`, `_close_impl`, `_send` and `_recv`, declare the settings in `specific_parameters()`, and add `@register_transport`. The GUI form is generated automatically. External packages can also register through the `benchy.transports` entry point.
 - **New display**: subclass `MonitorView` in `gui/views/`, implement `set_data()`, and add it to `VIEW_TYPES`.
 - **New presets**: edit `core/presets.py`.
 - **New simulated instrument**: subclass `SimInstrument` in `simulator/models.py`.

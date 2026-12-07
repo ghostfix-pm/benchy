@@ -1,7 +1,7 @@
 import pytest
 
-from benchly.core.backend import BackendError
-from benchly.core.transports import TransportError
+from benchy.core.backend import BackendError
+from benchy.core.transports import TransportError
 
 from .conftest import wait_for
 
