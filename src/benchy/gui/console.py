@@ -25,6 +25,14 @@ from .async_call import run_async
 
 QUICK = ["*IDN?", "*RST", "*CLS", "SYST:ERR?", "*OPC?"]
 
+# Instrument kinds with an output (or a load's input) that can be switched:
+# kind -> (button label, SCPI header). Standard SCPI: OUTP ON|OFF, OUTP?
+SWITCHABLE = {
+    "Power Supply": ("Output", "OUTP"),
+    "Signal Generator": ("Output", "OUTP"),
+    "Electronic Load": ("Input", "INP"),
+}
+
 
 class ConsoleWidget(QWidget):
     def __init__(self, backend: Callable[[], Backend], parent=None) -> None:
@@ -32,6 +40,7 @@ class ConsoleWidget(QWidget):
         self._backend = backend
         self._history: list[str] = []
         self._hist_pos = 0
+        self._kinds: dict[str, str] = {}
 
         self.instrument_combo = QComboBox()
         self.instrument_combo.setMinimumWidth(180)
@@ -43,6 +52,12 @@ class ConsoleWidget(QWidget):
             b.setToolTip(f"Send {cmd}")
             b.clicked.connect(lambda _=False, c=cmd: self.send(c))
             top.addWidget(b)
+        self.on_button = QPushButton("Output ON")
+        self.off_button = QPushButton("Output OFF")
+        for button, on, color in ((self.on_button, True, theme.GOOD), (self.off_button, False, theme.BAD)):
+            button.setStyleSheet(f"color: {color}; font-weight: bold;")
+            button.clicked.connect(lambda _=False, state=on: self.switch_output(state))
+            top.addWidget(button)
         top.addStretch()
         clear = QPushButton("Clear")
         clear.clicked.connect(lambda: self.output.clear())
@@ -75,16 +90,60 @@ class ConsoleWidget(QWidget):
         layout.addLayout(top)
         layout.addWidget(self.output, 1)
         layout.addLayout(bottom)
+        self.instrument_combo.currentIndexChanged.connect(self._update_output_buttons)
+        self._update_output_buttons()
 
     def set_instruments(self, instruments: list[dict]) -> None:
         current = self.instrument_combo.currentData()
         self.instrument_combo.blockSignals(True)
         self.instrument_combo.clear()
+        self._kinds = {inst["id"]: inst.get("kind", "") for inst in instruments}
         for inst in instruments:
             self.instrument_combo.addItem(inst["name"], inst["id"])
         idx = self.instrument_combo.findData(current)
         self.instrument_combo.setCurrentIndex(idx if idx >= 0 else 0)
         self.instrument_combo.blockSignals(False)
+        self._update_output_buttons()
+
+    def _switchable(self) -> tuple[str, str] | None:
+        return SWITCHABLE.get(self._kinds.get(self.instrument_combo.currentData(), ""))
+
+    def _update_output_buttons(self) -> None:
+        switch = self._switchable()
+        for button, state in ((self.on_button, "ON"), (self.off_button, "OFF")):
+            button.setVisible(switch is not None)
+            if switch:
+                label, header = switch
+                button.setText(f"{label} {state}")
+                button.setToolTip(f"Send {header} {state}, then read back {header}?")
+
+    def switch_output(self, on: bool) -> None:
+        """Switch the selected instrument's output (or a load's input) and read it back."""
+        switch = self._switchable()
+        iid = self.instrument_combo.currentData()
+        if switch is None or not iid:
+            return
+        label, header = switch
+        command = f"{header} {'ON' if on else 'OFF'}"
+        name = self.instrument_combo.currentText()
+        self._log(f"{name} → {command}", theme.ACCENT)
+        backend = self._backend()
+
+        def call():
+            backend.write(iid, command)
+            try:
+                return backend.query(iid, f"{header}?").strip()
+            except Exception:  # noqa: BLE001 - not every instrument answers the read-back
+                return None
+
+        def done(state):
+            if state is None:
+                return
+            is_on = state.upper() in ("1", "ON")
+            self._log(f"{name} ← {header}? {state}  ({label.lower()} is {'ON' if is_on else 'OFF'})",
+                      theme.GOOD if is_on else theme.TEXT)
+
+        run_async(call, done, lambda exc: self._log(f"✖ {exc}", theme.BAD))
 
     def select_instrument(self, instrument_id: str) -> None:
         idx = self.instrument_combo.findData(instrument_id)

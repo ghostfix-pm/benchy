@@ -188,3 +188,31 @@ def test_trend_scale_is_saved_with_the_monitor(app, backend):
         assert data["monitors"][0]["y_per_div"] == 0.2
     finally:
         window.close()
+
+
+def test_console_output_buttons(app, backend):
+    from benchy.gui.console import ConsoleWidget
+
+    psu = backend.add_instrument({"name": "PSU", "kind": "Power Supply", "transport": "sim",
+                                  "params": {"model": "PSU"}})
+    dmm = backend.add_instrument({"name": "DMM", "kind": "Multimeter", "transport": "sim",
+                                  "params": {"model": "DMM"}})
+    backend.connect(psu["id"])
+    console = ConsoleWidget(lambda: backend)
+    console.show()
+    console.set_instruments(backend.instruments())
+
+    console.select_instrument(dmm["id"])
+    assert not console.on_button.isVisible()  # a multimeter has no output
+
+    console.select_instrument(psu["id"])
+    assert console.on_button.isVisible() and console.on_button.text() == "Output ON"
+    console.on_button.click()
+    pump(app, 0.5)
+    assert backend.query(psu["id"], "OUTP?").strip() == "1"
+    assert "output is ON" in console.output.toPlainText()
+    console.off_button.click()
+    pump(app, 0.5)
+    assert backend.query(psu["id"], "OUTP?").strip() == "0"
+    assert "output is OFF" in console.output.toPlainText()
+    console.close()
