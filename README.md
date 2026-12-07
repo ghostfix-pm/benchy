@@ -120,10 +120,12 @@ Keep the single quotes so your shell does not eat the backslashes. If the path h
 
 ```bash
 pip install -e ".[dev]"
-pyinstaller --name benchy --windowed --collect-submodules benchy src/benchy/__main__.py
+pyinstaller --name benchy --windowed --collect-submodules benchy \
+  --add-data LICENSE:. --add-data THIRD_PARTY_NOTICES.md:. --add-data licenses:licenses \
+  src/benchy/__main__.py
 ```
 
-The result is in `dist/benchy/`. Build on each OS you want to ship to.
+The result is in `dist/benchy/`. Build on each OS you want to ship to. Keep the folder build (no `--onefile`): Qt is licensed under the LGPL, which lets users replace its libraries, and that needs them as separate files. The `--add-data` options include the license files the app must be shipped with.
 
 ## Run the tests
 
@@ -166,4 +168,4 @@ The code is layered. Each layer only uses the one below it, and the GUI only tal
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The libraries Benchy uses, and their licenses, are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
