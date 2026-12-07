@@ -15,7 +15,7 @@ Monitor and control lab instruments (power supplies, multimeters, signal generat
 ## Install
 
 ```bash
-git clone <this repo> benchly && cd benchly
+git clone https://github.com/ipfarher/benchy.git benchly && cd benchly
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e .
