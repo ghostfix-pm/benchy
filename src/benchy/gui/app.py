@@ -25,6 +25,8 @@ def run_gui(remote: Backend | None = None, demo: bool = False, workspace: str | 
     QCoreApplication.setApplicationName(APP_NAME)
     app = QApplication.instance() or QApplication(sys.argv)
     theme.apply_theme(app)
+    app.setWindowIcon(theme.app_icon())
+    app.setDesktopFileName("benchy")  # Wayland matches the window to its icon by this name
     pg.setConfigOptions(antialias=True, background=theme.DISPLAY_BG, foreground=theme.MUTED)
 
     local = LocalBackend()

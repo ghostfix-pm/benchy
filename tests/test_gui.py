@@ -216,3 +216,11 @@ def test_console_output_buttons(app, backend):
     assert backend.query(psu["id"], "OUTP?").strip() == "0"
     assert "output is OFF" in console.output.toPlainText()
     console.close()
+
+
+def test_logo_loads(app):
+    from benchy.gui import theme
+
+    assert theme.LOGO_SVG.exists()
+    assert not theme.app_icon().isNull()
+    assert theme.logo_pixmap(64).width() == 64

@@ -1,3 +1,5 @@
+<p align="center"><img src="src/benchy/gui/resources/benchy.svg" width="120" alt="Benchy logo"></p>
+
 # Benchy
 
 Monitor and control lab instruments (power supplies, multimeters, signal generators, oscilloscopes, spectrum analyzers...) with SCPI commands, from a single desktop app.
@@ -120,7 +122,8 @@ Keep the single quotes so your shell does not eat the backslashes. If the path h
 
 ```bash
 pip install -e ".[dev]"
-pyinstaller --name benchy --windowed --collect-submodules benchy \
+pyinstaller --name benchy --windowed --collect-submodules benchy --collect-data benchy \
+  --icon src/benchy/gui/resources/benchy.ico \
   --add-data LICENSE:. --add-data THIRD_PARTY_NOTICES.md:. --add-data licenses:licenses \
   src/benchy/__main__.py
 ```

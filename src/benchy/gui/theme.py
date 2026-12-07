@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import QApplication
@@ -18,6 +20,17 @@ GOOD = "#66bb6a"
 WARN = "#ffb74d"
 BAD = "#ef5350"
 DISPLAY_BG = "#13161b"
+
+LOGO_SVG = Path(__file__).with_name("resources") / "benchy.svg"
+
+
+def app_icon() -> QIcon:
+    """Benchy's logo: window, taskbar and dialog icon."""
+    return QIcon(str(LOGO_SVG))
+
+
+def logo_pixmap(size: int) -> QPixmap:
+    return app_icon().pixmap(size, size)
 
 STATE_COLORS = {"connected": GOOD, "connecting": WARN, "disconnected": MUTED, "error": BAD}
 STATE_TEXT = {"connected": "Connected", "connecting": "Connecting…", "disconnected": "Disconnected", "error": "Error"}

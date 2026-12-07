@@ -132,6 +132,10 @@ class MainWindow(QMainWindow):
         page = QWidget()
         outer = QVBoxLayout(page)
         outer.addStretch(2)
+        logo = QLabel()
+        logo.setPixmap(theme.logo_pixmap(112))
+        logo.setAlignment(Qt.AlignCenter)
+        outer.addWidget(logo)
         title = QLabel(APP_NAME)
         title.setAlignment(Qt.AlignCenter)
         title.setStyleSheet(f"font-size: 34px; font-weight: bold; color: {theme.ACCENT};")
@@ -801,10 +805,14 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Quick start", QUICK_START)
 
     def show_about(self) -> None:
-        QMessageBox.about(self, f"About {APP_NAME}",
-                          f"<h3>{APP_NAME} {__version__}</h3>"
-                          "<p>Monitor and control SCPI instruments over serial, Telnet and LAN.</p>"
-                          "<p>Python · PySide6 · pyqtgraph · pyserial</p>")
+        box = QMessageBox(self)
+        box.setWindowTitle(f"About {APP_NAME}")
+        box.setIconPixmap(theme.logo_pixmap(96))
+        box.setText(f"<h3>{APP_NAME} {__version__}</h3>"
+                    "<p>Monitor and control SCPI instruments over serial, Telnet and LAN.</p>"
+                    "<p>Python · PySide6 · pyqtgraph · pyserial</p>"
+                    "<p>MIT license. Third-party licenses: see THIRD_PARTY_NOTICES.md.</p>")
+        box.exec()
 
     # =====================================================================
     # Persistence
