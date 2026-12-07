@@ -163,3 +163,7 @@ The code is layered. Each layer only uses the one below it, and the GUI only tal
 - **New display**: subclass `MonitorView` in `gui/views/`, implement `set_data()`, and add it to `VIEW_TYPES`.
 - **New presets**: edit `core/presets.py`.
 - **New simulated instrument**: subclass `SimInstrument` in `simulator/models.py`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
