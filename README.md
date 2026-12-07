@@ -14,12 +14,17 @@ Monitor and control lab instruments (power supplies, multimeters, signal generat
 
 ## Install
 
+You need **Python 3.10 or newer**. Check with `python --version`. Get a newer one from [python.org](https://www.python.org/downloads/) if needed.
+
 ```bash
 git clone https://github.com/ipfarher/benchy.git benchy && cd benchy
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip
 pip install -e .
 ```
+
+The `pip` upgrade matters: older pip versions fail with *"editable mode currently requires a setup.py based build"*.
 
 On Linux, add yourself to the serial port group once (`sudo usermod -aG dialout $USER`), then log out and back in.
 
