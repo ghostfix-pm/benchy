@@ -77,6 +77,18 @@ This opens an SSH tunnel, starts `benchy server` on the lab PC, and opens the no
 - To **keep measuring while you are disconnected**, start the server yourself on the lab PC (for example in `tmux`): `benchy server`. Then connect with `benchy client user@lab-pc --no-start-server`.
 - The server only listens on `127.0.0.1`, so it can only be reached through SSH. Add `--token SECRET` for extra protection.
 
+### Windows lab PC
+
+The lab PC needs the OpenSSH server running (*Settings → System → Optional features → OpenSSH Server*), and Benchy installed in a venv as shown above, for example in `C:\benchy`. Check it with `C:\benchy\.venv\Scripts\benchy.exe --version`.
+
+The venv is not on the PATH over SSH, so the client fails with *"'benchy' is not recognized as an internal or external command"*. Pass the full path instead:
+
+```bash
+benchy client user@lab-pc --remote-command 'C:\benchy\.venv\Scripts\benchy.exe'
+```
+
+Keep the single quotes so your shell does not eat the backslashes. If the path has spaces, add double quotes inside: `'"C:\Program Files\benchy\.venv\Scripts\benchy.exe"'`. In the GUI, enter the path in the **Remote command** field. It is remembered.
+
 ## Testing without hardware
 
 - `benchy --demo`, or **File → Load demo**: five simulated instruments with live monitors.
