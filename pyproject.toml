@@ -19,6 +19,10 @@ dependencies = [
     "PySide6>=6.5",
     "pyqtgraph>=0.13",
     "pyserial>=3.5",
+    "pyvisa>=1.12",
+    "pyvisa-py>=0.7",
+    "pyusb>=1.2",
+    "psutil>=5.9",
     "numpy>=1.23",
 ]
 

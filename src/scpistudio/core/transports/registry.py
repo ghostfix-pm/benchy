@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 _REGISTRY: dict[str, type[Transport]] = {}
 _loaded = False
 
-_BUILTIN_MODULES = ("serial_transport", "tcp_transport", "simulated")
+_BUILTIN_MODULES = ("serial_transport", "visa_transport", "tcp_transport", "simulated")
 PLUGIN_GROUP = "scpistudio.transports"
 
 

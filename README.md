@@ -2,7 +2,7 @@
 
 Monitor and control lab instruments (power supplies, multimeters, signal generators, oscilloscopes, spectrum analyzers...) with SCPI commands, from a single desktop app.
 
-- **Any SCPI instrument.** Add it, give it a name, and choose how it connects: serial port, Telnet, TCP socket (LAN) or simulated.
+- **Any SCPI instrument.** Add it, give it a name, and choose how it connects: serial port, **VISA** (USB-TMC, LAN VXI-11/HiSLIP, GPIB), Telnet, TCP socket (LAN) or simulated.
 - **Monitors.** Pick any SCPI query (common ones are offered as presets), a sample rate and a display: digital meter, analog gauge, trend chart, digital + trend, or histogram.
 - **Sample rate limited by the link.** The rate is estimated from the connection settings, or measured with *Measure link*.
 - **Live statistics.** Mean, min, max, peak-to-peak, standard deviation, RMS, median, drift per minute, achieved rate and errors.
@@ -22,6 +22,21 @@ pip install -e .
 ```
 
 On Linux, add yourself to the serial port group once (`sudo usermod -aG dialout $USER`), then log out and back in.
+
+### USB-TMC / VISA
+
+The **VISA** connection method lists the detected instruments. You can also type a resource string, e.g. `USB0::0x1AB1::0x04CE::DS1ZA123::INSTR`, `TCPIP0::192.168.1.50::INSTR` or `TCPIP0::192.168.1.50::hislip0::INSTR`. Set **VISA library** to:
+- `@py`: the built-in pure Python VISA. Nothing else to install for LAN instruments.
+- `system`: a VISA installed on the computer (NI-VISA, Keysight IO Libraries, R&S VISA). Use this for GPIB, and on Windows when you already have a vendor VISA.
+
+USB-TMC with `@py` needs access to the USB device:
+- **Linux:** allow your user to open the instrument. Find the vendor ID with `lsusb` (e.g. `1ab1` for Rigol), then:
+  ```bash
+  echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="1ab1", MODE="0666"' | sudo tee /etc/udev/rules.d/99-scpi-usbtmc.rules
+  sudo udevadm control --reload-rules   # then replug the instrument
+  ```
+- **macOS:** `brew install libusb`.
+- **Windows:** install the instrument vendor's VISA and choose `system`. Simplest option.
 
 ## Run
 
@@ -96,7 +111,7 @@ The code is layered. Each layer only uses the one below it, and the GUI only tal
  core/backend.py        Facade: instruments, monitors, poll(), workspaces
  core/acquisition.py    One sampling thread per instrument, ring buffers, statistics
  core/instrument.py     Thread-safe connection to one instrument
- core/transports/       serial · telnet · tcp · sim   (plugin registry)
+ core/transports/       serial · visa · telnet · tcp · sim   (plugin registry)
  simulator/             SCPI parser + simulated instruments
 ```
 
@@ -111,7 +126,7 @@ The code is layered. Each layer only uses the one below it, and the GUI only tal
 
 ### Extending
 
-- **New connection method** (VISA, USB-TMC, GPIB...): subclass `Transport` in `core/transports/`. Implement `_open_impl`, `_close_impl`, `_send` and `_recv`, declare the settings in `specific_parameters()`, and add `@register_transport`. The GUI form is generated automatically. External packages can also register through the `scpistudio.transports` entry point.
+- **New connection method** (e.g. a vendor-specific API): subclass `Transport` in `core/transports/`. Implement `_open_impl`, `_close_impl`, `_send` and `_recv`, declare the settings in `specific_parameters()`, and add `@register_transport`. The GUI form is generated automatically. External packages can also register through the `scpistudio.transports` entry point.
 - **New display**: subclass `MonitorView` in `gui/views/`, implement `set_data()`, and add it to `VIEW_TYPES`.
 - **New presets**: edit `core/presets.py`.
 - **New simulated instrument**: subclass `SimInstrument` in `simulator/models.py`.

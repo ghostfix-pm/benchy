@@ -14,7 +14,7 @@ from scpistudio.simulator.server import make_server
 
 def test_registry_lists_builtin_transports():
     names = [cls.name for cls in transport_classes()]
-    for expected in ("serial", "telnet", "tcp", "sim"):
+    for expected in ("serial", "visa", "telnet", "tcp", "sim"):
         assert expected in names
     desc = get_transport_class("tcp").describe()
     assert {p["name"] for p in desc["params"]} >= {"host", "port", "timeout", "read_termination"}
@@ -90,3 +90,39 @@ def test_connection_refused_is_reported():
     t = create_transport("tcp", {"host": "127.0.0.1", "port": 1, "timeout": 0.5})
     with pytest.raises(TransportError):
         t.open()
+
+
+def test_visa_socket_resource_against_simulator(sim_server):
+    """Real pyvisa-py stack (TCPIP SOCKET) talking to the simulated instrument."""
+    pytest.importorskip("pyvisa_py")
+    resource = f"TCPIP0::127.0.0.1::{sim_server}::SOCKET"
+    t = create_transport("visa", {"resource": resource, "library": "@py", "timeout": 1.0})
+    with t:
+        assert "SIM-PSU2" in t.query("*IDN?")
+        t.write("VOLT 2.5")
+        assert t.query("VOLT?") == "2.500"
+        with pytest.raises(TransportTimeout):
+            t.query("NO:SUCH:CMD?", timeout=0.3)
+        assert t.query("*OPC?") == "1"
+
+
+def test_visa_errors_are_friendly():
+    pytest.importorskip("pyvisa_py")
+    with pytest.raises(TransportError, match="No VISA resource"):
+        create_transport("visa", {"resource": ""}).open()
+    with pytest.raises(TransportError):
+        create_transport("visa", {"resource": "USB0::0xDEAD::0xBEEF::NOPE::INSTR", "timeout": 0.5}).open()
+
+
+def test_visa_listing_puts_usb_first(monkeypatch):
+    from scpistudio.core.transports import visa_transport as vt
+
+    class FakeRM:
+        def list_resources(self, query):
+            return ("ASRL/dev/ttyS0::INSTR", "GPIB0::12::INSTR", "USB0::0x1::0x2::SN::INSTR", "TCPIP0::1.2.3.4::INSTR")
+
+    monkeypatch.setattr(vt, "resource_manager", lambda lib: FakeRM())
+    vt._listing_cache.clear()
+    assert vt.list_resources("@py")[0].startswith("USB")
+    assert vt.list_resources("@py")[-1].startswith("ASRL")
+    vt._listing_cache.clear()
