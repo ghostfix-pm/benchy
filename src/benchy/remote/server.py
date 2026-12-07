@@ -1,13 +1,16 @@
 """Server mode: serve a LocalBackend to remote GUIs.
 
 The server listens on 127.0.0.1 by default, so it is only reachable through an
-SSH tunnel (``benchy client user@host`` sets that up automatically).
+SSH tunnel (``benchy client user@host`` sets that up automatically). It runs
+either headless (``benchy server``) or inside a GUI (Remote -> Share this
+computer), see ``start_background_server``.
 """
 
 from __future__ import annotations
 
 import hmac
 import logging
+import socket
 import socketserver
 import sys
 import threading
@@ -22,7 +25,9 @@ ALLOWED_METHODS = frozenset(Backend.__abstractmethods__)
 
 
 class BackendServer(socketserver.ThreadingTCPServer):
-    allow_reuse_address = True
+    # On Windows SO_REUSEADDR lets a second server take over a port in use;
+    # there we ask for the port exclusively instead (see server_bind).
+    allow_reuse_address = sys.platform != "win32"
     daemon_threads = True
 
     def __init__(self, backend: LocalBackend, host: str = "127.0.0.1",
@@ -30,6 +35,11 @@ class BackendServer(socketserver.ThreadingTCPServer):
         self.backend = backend
         self.token = token or None
         super().__init__((host, port), _Handler)
+
+    def server_bind(self) -> None:
+        if sys.platform == "win32" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     @property
     def port(self) -> int:
@@ -74,14 +84,53 @@ class _Handler(socketserver.StreamRequestHandler):
         log.info("Client %s disconnected", peer)
 
 
+def benchy_answers(port: int, host: str = "127.0.0.1", timeout: float = 3.0) -> bool:
+    """True when a Benchy server (any token) answers on host:port."""
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as sock:
+            stream = sock.makefile("rwb")
+            protocol.send(stream, {"id": 0, "method": "hello", "params": []})
+            reply = protocol.receive(stream)
+    except (OSError, ValueError):
+        return False
+    return isinstance(reply, dict) and reply.get("id") == 0
+
+
+def start_background_server(backend: LocalBackend, host: str = "127.0.0.1",
+                            port: int = protocol.DEFAULT_PORT,
+                            token: str | None = None) -> BackendServer:
+    """Serve ``backend`` from a daemon thread; stop it with ``stop_background_server``."""
+    server = BackendServer(backend, host, port, token)
+    threading.Thread(target=server.serve_forever, name="benchy-server", daemon=True).start()
+    log.info("Sharing on %s:%s", host, server.port)
+    return server
+
+
+def stop_background_server(server: BackendServer) -> None:
+    server.shutdown()
+    server.server_close()
+    log.info("Stopped sharing")
+
+
 def run_server(host: str, port: int, demo: bool = False, workspace: dict | None = None,
                token: str | None = None, exit_on_stdin_eof: bool = False) -> None:
     backend = LocalBackend()
+    try:
+        server = BackendServer(backend, host, port, token)
+    except OSError as exc:
+        backend.close()
+        if exit_on_stdin_eof and benchy_answers(port):
+            # Started by `benchy client`, and a Benchy (e.g. a GUI sharing this
+            # computer) already serves the port: the ssh tunnel reaches it.
+            print(f"Using the Benchy already running on port {port}", flush=True)
+            sys.stdin.read()
+            return
+        raise SystemExit(f"Cannot listen on {host}:{port}: {exc}\n"
+                         "Is another Benchy already sharing this computer?") from exc
     if workspace:
         backend.import_workspace(workspace)
     if demo:
         backend.load_demo()
-    server = BackendServer(backend, host, port, token)
     print(f"Benchy server listening on {host}:{server.port}  (Ctrl+C to stop)", flush=True)
     if exit_on_stdin_eof:
         # Started by `benchy client` through ssh: quit when the ssh session ends.

@@ -70,3 +70,41 @@ def test_dialogs_build_configs(app, backend):
     assert cfg["instrument_id"] == inst["id"]
     assert cfg["query"] == "MEAS:VOLT?" and cfg["unit"] == "V"
     assert cfg["rate_hz"] < 100
+
+
+def test_share_this_computer(app, backend, monkeypatch):
+    from benchy.gui.main_window import MainWindow
+    from benchy.remote.client import RemoteBackend
+
+    window = MainWindow(backend)
+    window.show()
+    try:
+        assert window.start_sharing("127.0.0.1", 0)
+        port = window._share_server.port
+        assert window.actions_["share"].isChecked()
+        assert str(port) in window.share_label.text()
+
+        # A remote client's changes show up in the sharing window.
+        remote = RemoteBackend("127.0.0.1", port)
+        try:
+            remote.add_instrument({"name": "Remote DMM", "transport": "sim", "params": {"model": "DMM"}})
+            pump(app, 1.0)
+            assert [i["name"] for i in window._instruments.values()] == ["Remote DMM"]
+        finally:
+            remote.close()
+
+        # The port is taken now: a second share fails with a message, not a crash.
+        warnings = []
+        monkeypatch.setattr("benchy.gui.main_window.QMessageBox.warning",
+                            lambda *a, **k: warnings.append(a))
+        other = MainWindow(backend)
+        assert not other.start_sharing("127.0.0.1", port)
+        assert warnings and other._share_server is None
+        other._poll_timer.stop()
+        other._live_timer.stop()
+        other.deleteLater()
+
+        window.stop_sharing()
+        assert window._share_server is None and not window.actions_["share"].isChecked()
+    finally:
+        window.close()

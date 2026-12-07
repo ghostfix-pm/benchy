@@ -27,11 +27,13 @@ from PySide6.QtWidgets import (
 from benchy import APP_NAME, __version__
 from benchy.core.backend import Backend
 from benchy.core.paths import autosave_path
+from benchy.remote.server import BackendServer, start_background_server, stop_background_server
 
 from . import theme
 from .async_call import run_async
 from .console import ConsoleWidget
-from .dialogs import InstrumentDialog, MonitorDialog, RemoteDialog
+from .dialogs import InstrumentDialog, MonitorDialog, RemoteDialog, ShareDialog
+from .dialogs.share_dialog import lan_address
 from .explorer import Explorer
 from .monitor_window import MonitorWindow
 
@@ -48,8 +50,9 @@ QUICK_START = """<h3>Quick start</h3>
 <p>Each monitor shows live statistics; switch display type from its header at any time.
 Use the <b>SCPI console</b> (Ctrl+K) to send any command.
 <b>File → Load demo</b> shows everything with simulated instruments.</p>
-<p>Remote: run <code>benchy server</code> on the lab PC, then
-<b>Remote → Connect</b> here (or <code>benchy client user@lab-pc</code>).</p>"""
+<p>Remote: on the lab PC choose <b>Remote → Share this computer</b> (or run
+<code>benchy server</code>), then <b>Remote → Connect to server</b> here
+(or <code>benchy client user@lab-pc</code>).</p>"""
 
 
 class MainWindow(QMainWindow):
@@ -68,6 +71,7 @@ class MainWindow(QMainWindow):
         self._polling = False
         self._reloading = False
         self._transports_cache: list[dict] | None = None
+        self._share_server: BackendServer | None = None
 
         self._build_ui()
         self._build_actions()
@@ -118,7 +122,10 @@ class MainWindow(QMainWindow):
         self.backend_label = QLabel()
         self.counts_label = QLabel()
         self.rate_label = QLabel()
-        for w in (self.counts_label, self.rate_label, self.backend_label):
+        self.share_label = QLabel()
+        self.share_label.setStyleSheet(f"color: {theme.ACCENT}; font-weight: bold;")
+        self.share_label.hide()
+        for w in (self.counts_label, self.rate_label, self.share_label, self.backend_label):
             self.statusBar().addPermanentWidget(w)
 
     def _build_welcome(self) -> QWidget:
@@ -216,6 +223,9 @@ class MainWindow(QMainWindow):
 
         a["remote"] = self._act("&Connect to server…", self.connect_remote, "Ctrl+Shift+R", "Use instruments of another computer", "⇄", theme.ACCENT)
         a["local"] = self._act("&Back to local", self.back_to_local, None, "Disconnect from the remote server")
+        a["share"] = self._act("&Share this computer…", self.toggle_share, None,
+                               "Let Benchy on other computers use this computer's instruments")
+        a["share"].setCheckable(True)
         a["server_info"] = self._act("&Backend info", self.show_backend_info)
 
         a["help"] = self._act("&Quick start", self.show_help, QKeySequence.HelpContents)
@@ -238,7 +248,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.explorer_dock.toggleViewAction())
         m.addAction(a["console"])
         m = mb.addMenu("&Remote")
-        for k in ("remote", "local", None, "server_info"):
+        for k in ("remote", "local", None, "share", None, "server_info"):
             m.addSeparator() if k is None else m.addAction(a[k])
         m = mb.addMenu("&Help")
         m.addAction(a["help"])
@@ -693,6 +703,43 @@ class MainWindow(QMainWindow):
             self.set_backend(self.local_backend)
             run_async(old.close)
 
+    def toggle_share(self) -> None:
+        if self._share_server is not None:
+            self.stop_sharing()
+            return
+        dlg = ShareDialog(self)
+        if not (dlg.exec() and self.start_sharing(dlg.host, dlg.port, dlg.token)):
+            self.actions_["share"].setChecked(False)
+
+    def start_sharing(self, host: str, port: int, token: str | None = None) -> bool:
+        """Serve this window's local instruments to other computers."""
+        try:
+            self._share_server = start_background_server(self.local_backend, host, port, token)
+        except OSError as exc:
+            QMessageBox.warning(self, "Share this computer",
+                                f"Cannot listen on port {port}: {exc}\n\n"
+                                "Another Benchy may already be sharing this computer. "
+                                "Stop it or choose another port.")
+            return False
+        port = self._share_server.port
+        if host == "127.0.0.1":
+            text, tip = f"⇄ Shared via SSH, port {port}", "Clients connect through SSH to this computer"
+        else:
+            text, tip = f"⇄ Shared on {lan_address()}:{port}", "Clients connect directly with the token"
+        self.share_label.setText(text)
+        self.share_label.setToolTip(tip + ". Remote → Share this computer to stop.")
+        self.share_label.show()
+        self.actions_["share"].setChecked(True)
+        self.statusBar().showMessage("Sharing this computer", 3000)
+        return True
+
+    def stop_sharing(self) -> None:
+        server, self._share_server = self._share_server, None
+        if server is not None:
+            stop_background_server(server)
+        self.share_label.hide()
+        self.actions_["share"].setChecked(False)
+
     def set_backend(self, backend: Backend) -> None:
         for sub, _ in self._windows.values():
             sub.removeEventFilter(self)
@@ -782,6 +829,7 @@ class MainWindow(QMainWindow):
                 json.dump(data, fh, indent=2)
         except Exception as exc:  # noqa: BLE001
             log.warning("Autosave failed: %s", exc)
+        self.stop_sharing()
         if self.backend is not self.local_backend:
             self.backend.close()
         self.local_backend.close()

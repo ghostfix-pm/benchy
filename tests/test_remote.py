@@ -110,3 +110,35 @@ def test_ssh_command_line():
     assert cmd[-1].startswith("/opt/venv/bin/benchy server --port 7777 --exit-on-eof")
     tunnel.start_server = False
     assert "-N" in tunnel.command()
+
+
+def test_background_server_and_reuse(backend, monkeypatch, capsys):
+    import io
+
+    from benchy.remote.server import (
+        benchy_answers,
+        run_server,
+        start_background_server,
+        stop_background_server,
+    )
+
+    srv = start_background_server(backend, "127.0.0.1", 0, token="t")
+    try:
+        assert benchy_answers(srv.port)  # answers even without the token
+        remote = RemoteBackend("127.0.0.1", srv.port, token="t")
+        try:
+            remote.add_instrument({"name": "DMM", "transport": "sim", "params": {"model": "DMM"}})
+            assert [i["name"] for i in backend.instruments()] == ["DMM"]
+        finally:
+            remote.close()
+
+        # Started by `benchy client` while the port is taken: reuse, don't fail.
+        monkeypatch.setattr("sys.stdin", io.StringIO(""))
+        run_server("127.0.0.1", srv.port, exit_on_stdin_eof=True)
+        assert "already running" in capsys.readouterr().out
+        # Started by hand: a clear error.
+        with pytest.raises(SystemExit, match="Cannot listen"):
+            run_server("127.0.0.1", srv.port)
+    finally:
+        stop_background_server(srv)
+    assert not benchy_answers(srv.port, timeout=0.5)

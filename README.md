@@ -62,9 +62,24 @@ Other handy shortcuts:
 
 ## Remote use (server / client)
 
-The instruments are connected to a lab PC, and you want to use the app from your own machine.
+The instruments are connected to a lab PC, and you want to use the app from your own machine. Install Benchy on **both** computers as shown above.
 
-On **both** computers, install Benchy as shown above. Then, on your machine:
+### Share from the GUI
+
+1. On the lab PC, open Benchy and choose **Remote → Share this computer…**:
+   - **Through SSH only** (recommended): your machine connects over SSH, so the lab PC needs an SSH server.
+   - **Local network**: no SSH needed. Clients connect straight to the lab PC with a token. The traffic is not encrypted, so use it only on a network you trust. The first time, the firewall may ask to allow Python.
+
+   The status bar then shows *⇄ Shared…*. Choose the menu entry again to stop sharing.
+2. On your machine, open Benchy and choose **Remote → Connect to server…**:
+   - SSH: choose **Through SSH**, enter `user@lab-pc`, and connect. If Benchy is not on the lab PC's PATH, fill in **Remote command** too (see [Windows lab PC](#windows-lab-pc)).
+   - Local network: choose **Direct TCP**, and enter the host, port and token shown in the lab PC's share dialog.
+
+Both windows now show the same instruments and monitors, and changes made in either one appear in the other. The lab PC keeps measuring when you disconnect. Closing Benchy on the lab PC stops sharing.
+
+### Start from the command line
+
+On your machine:
 
 ```bash
 benchy client user@lab-pc
@@ -74,7 +89,7 @@ This opens an SSH tunnel, starts `benchy server` on the lab PC, and opens the no
 
 - Use SSH keys (`ssh-copy-id user@lab-pc`) so you are not asked for a password.
 - If `benchy` is not on the remote PATH (for example, it is installed in a venv), pass `--remote-command ~/benchy/.venv/bin/benchy`.
-- To **keep measuring while you are disconnected**, start the server yourself on the lab PC (for example in `tmux`): `benchy server`. Then connect with `benchy client user@lab-pc --no-start-server`.
+- To **keep measuring while you are disconnected**, share from the GUI on the lab PC (see above), or start the server there yourself (for example in `tmux`): `benchy server`. `benchy client` uses a Benchy that is already sharing instead of starting a new one.
 - The server only listens on `127.0.0.1`, so it can only be reached through SSH. Add `--token SECRET` for extra protection.
 
 ### Windows lab PC

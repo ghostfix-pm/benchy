@@ -41,7 +41,9 @@ class RemoteDialog(QDialog):
         self.ssh_port = QSpinBox()
         self.ssh_port.setRange(1, 65535)
         self.ssh_port.setValue(int(s.value("remote/ssh_port", 22)))
-        self.start_server = QCheckBox("Start the server on the remote computer for this session")
+        self.start_server = QCheckBox("Start Benchy on the remote computer if it is not sharing already")
+        self.start_server.setToolTip("Checked: uses the Benchy sharing that computer, or starts one for\n"
+                                     "this session. Unchecked: only connects to a Benchy already sharing.")
         self.start_server.setChecked(s.value("remote/start_server", "true") == "true")
         self.remote_cmd = QLineEdit(s.value("remote/command", "benchy"))
         self.remote_cmd.setToolTip("Command that runs Benchy on the remote computer,\n"
